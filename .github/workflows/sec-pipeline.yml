@@ -61,6 +61,9 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  id-token: write         # OIDC hacia AWS (Sonar y NVD desde SSM)
+  pull-requests: write    # el consolidado comenta el veredicto en el PR
 
 jobs:
   hooks:
