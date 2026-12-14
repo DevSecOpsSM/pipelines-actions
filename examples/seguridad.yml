@@ -1,8 +1,10 @@
 # ═══════════════════════════════════════════════════════════════════════════
 # Archivo: .github/workflows/seguridad.yml  (copiar tal cual en cada repo)
 #
-# Flujo: clonar el repo → crear .github/workflows/ → copiar este archivo → en GitHub:
-# Actions → "Seguridad SSDLC" → Run workflow.
+# Flujo: en la rama a escanear, crear .github/workflows/ y copiar este archivo (solo en esa
+# rama), cambiar `- main` por el nombre de la rama y hacer push: el push dispara el escaneo.
+# También se puede lanzar a mano: Actions → "Seguridad SSDLC" → Run workflow.
+# Para dejar de escanear en cada push, vuelva a comentar el bloque `push:`.
 # Un solo job llama al pipeline completo de pipelines-actions (hooks, secretos, SAST,
 # SCA, contenedores, Terraform, SonarQube y consolidado: PDF por motor, Quality Gate,
 # JSON/SARIF y Excel). Los motores que no aplican al repo no generan nada.
@@ -17,9 +19,9 @@ name: Seguridad SSDLC
 
 on:
   workflow_dispatch: {}
-  # push:
-  #   branches:
-  #     - main
+  push:
+    branches:
+      - main
   # pull_request:
   #   branches:
   #     - main
