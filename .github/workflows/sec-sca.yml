@@ -86,12 +86,14 @@ jobs:
     steps:
       - name: Credenciales AWS (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
+        continue-on-error: true
         with:
           role-to-assume: arn:aws:iam::696715199730:role/gha-secrets-reader
           aws-region: us-east-1
           role-session-name: gha-${{ github.run_id }}
 
       - name: Leer NVD_API_KEY de SSM
+        continue-on-error: true
         run: |
           VAL="$(aws ssm get-parameter --name /appsec/dependecy-check/WR/api-key --with-decryption --query Parameter.Value --output text)"
           echo "::add-mask::$VAL"
