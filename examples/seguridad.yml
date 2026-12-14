@@ -1,0 +1,41 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Archivo: .github/workflows/seguridad.yml  (copiar tal cual en cada repo)
+#
+# Flujo: clonar el repo → crear .github/workflows/ → copiar este archivo → en GitHub:
+# Actions → "Seguridad SSDLC" → Run workflow.
+# Un solo job llama al pipeline completo de pipelines-actions (hooks, secretos, SAST,
+# SCA, contenedores, Terraform, SonarQube y consolidado: PDF por motor, Quality Gate,
+# JSON/SARIF y Excel). Los motores que no aplican al repo no generan nada.
+# Sin secrets en el repo: los tokens se leen de AWS SSM por OIDC.
+#
+# Subir de versión = cambiar el tag @v2.0.0 y scripts-ref (mismo valor).
+# Opciones (en `with:`): sonarqube: false · terraform: false · hooks: false ·
+#   sonar-project-key: "otro-nombre" · goprivate: "github.com/Simon-Movilidad/*"
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: Seguridad SSDLC
+
+on:
+  workflow_dispatch: {}
+  # push:
+  #   branches:
+  #     - main
+  # pull_request:
+  #   branches:
+  #     - main
+  # schedule:
+  #   - cron: "0 2 * * 1-5"
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write         # OIDC hacia AWS (lectura de tokens en SSM)
+  pull-requests: write    # el consolidado comenta el veredicto en el PR
+
+jobs:
+  seguridad:
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-pipeline.yml@v2.0.0
+    with:
+      scripts-ref: v2.0.0
+    # secrets:
+    #   GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}   # solo repos que dependen de go-kit

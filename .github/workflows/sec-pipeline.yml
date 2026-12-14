@@ -1,0 +1,114 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Security - Pipeline completo (orquestador)
+#
+# Un solo punto de entrada: el repo de aplicación llama a ESTE workflow desde un
+# seguridad.yml de ~15 líneas y obtiene todas las etapas (hooks, secretos, SAST, SCA,
+# contenedores, Terraform, SonarQube) más el consolidado (PDF por motor, Quality Gate,
+# JSON/SARIF y Excel). Subir de versión = cambiar un solo tag en el repo consumidor y
+# aquí; la lógica vive una sola vez.
+#
+# Un motor que no aplica al repo (sin .tf, sin Go, sin Java/.NET) no genera archivos.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "Security - Pipeline completo"
+
+on:
+  workflow_call:
+    inputs:
+      scripts-ref:
+        description: "Tag de DevSecOpsSM/pipelines-scripts (el mismo que usa Jenkins)"
+        type: string
+        required: false
+        default: "v2.0.0"
+      hooks:
+        description: "Ejecutar pre-commit hooks (fuera del Quality Gate)"
+        type: boolean
+        required: false
+        default: true
+      terraform:
+        description: "Ejecutar Checkov y TFLint (solo repos con .tf; sin .tf no generan nada)"
+        type: boolean
+        required: false
+        default: true
+      sonarqube:
+        description: "Ejecutar SonarQube (requiere el runner self-hosted)"
+        type: boolean
+        required: false
+        default: true
+      sonar-host-url:
+        type: string
+        required: false
+        default: "http://localhost:9095"
+      sonar-project-key:
+        description: "Clave del proyecto en SonarQube (vacío = nombre del repo)"
+        type: string
+        required: false
+        default: ""
+      runner-label:
+        description: "Runner con visibilidad del servidor SonarQube"
+        type: string
+        required: false
+        default: "self-hosted"
+      goprivate:
+        description: "Módulos Go privados (GOPRIVATE)"
+        type: string
+        required: false
+        default: ""
+    secrets:
+      GO_PRIVATE_TOKEN:
+        description: "Token de lectura de módulos Go privados (solo repos que dependen de go-kit)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  hooks:
+    if: ${{ inputs.hooks }}
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-hooks.yml@v2.0.0
+
+  secretos:
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-secrets.yml@v2.0.0
+    with:
+      scripts-ref: ${{ inputs.scripts-ref }}
+
+  sast:
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sast.yml@v2.0.0
+    with:
+      scripts-ref: ${{ inputs.scripts-ref }}
+
+  sca:
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sca.yml@v2.0.0
+    with:
+      scripts-ref: ${{ inputs.scripts-ref }}
+      goprivate: ${{ inputs.goprivate }}
+    secrets:
+      GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}
+
+  contenedores:
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-containers.yml@v2.0.0
+    with:
+      scripts-ref: ${{ inputs.scripts-ref }}
+
+  iac:
+    if: ${{ inputs.terraform }}
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-iac-terraform.yml@v2.0.0
+    with:
+      scripts-ref: ${{ inputs.scripts-ref }}
+
+  sonarqube:
+    if: ${{ inputs.sonarqube }}
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sonarqube.yml@v2.0.0
+    with:
+      scripts-ref: ${{ inputs.scripts-ref }}
+      sonar-host-url: ${{ inputs.sonar-host-url }}
+      sonar-project-key: ${{ inputs.sonar-project-key }}
+      runner-label: ${{ inputs.runner-label }}
+
+  consolidar:
+    name: "Quality Gate — Consolidado"
+    needs: [secretos, sast, sca, contenedores, iac, sonarqube]
+    if: ${{ always() }}
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-consolidar.yml@v2.0.0
+    with:
+      scripts-ref: ${{ inputs.scripts-ref }}

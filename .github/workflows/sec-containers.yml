@@ -1,0 +1,104 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Security - Contenedores e IaC (KICS, Hadolint)
+#
+# Motores: KICS (Dockerfile, docker-compose, Kubernetes, Helm, Terraform) y Hadolint
+# (Dockerfile). Solo corren si el repo tiene esos archivos.
+#
+# Workflow reutilizable. NO contiene lógica de seguridad: hace checkout del repo y de
+# DevSecOpsSM/pipelines-scripts (mismo tag que usa Jenkins) y ejecuta sus scripts, de
+# modo que Actions y Jenkins corren exactamente lo mismo. El resultado parcial sale como
+# artifact sm-partial-*; el job final (sec-consolidar.yml) los junta, genera los PDF,
+# el Quality Gate y el Excel.
+#
+# Modo auditoría: el motor corre con continue-on-error. La decisión pass/fail la toma
+# sec-consolidar.yml aplicando la tabla CVSSv3 institucional.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "Security - Contenedores e IaC (KICS, Hadolint)"
+
+on:
+  workflow_call:
+    inputs:
+      scripts-ref:
+        description: "Tag (o rama) de DevSecOpsSM/pipelines-scripts con los motores, el gate y los reportes"
+        type: string
+        required: false
+        default: "v2.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  kics:
+    name: "KICS — IaC"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+
+      - name: Checkout de pipelines-scripts
+        uses: actions/checkout@v4
+        with:
+          repository: DevSecOpsSM/pipelines-scripts
+          ref: ${{ inputs.scripts-ref }}
+          path: pipelines-scripts
+
+      - name: Entorno común
+        run: sh pipelines-scripts/scanners/gh_env.sh
+
+      - name: "KICS — IaC"
+        continue-on-error: true
+        run: sh pipelines-scripts/scanners/engine_job.sh run_kics.sh "KICS"
+
+      - name: Subir resultados parciales
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-partial-kics
+          path: ${{ env.OUT_BASE }}
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
+
+  hadolint:
+    name: "Hadolint — Dockerfile"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+
+      - name: Checkout de pipelines-scripts
+        uses: actions/checkout@v4
+        with:
+          repository: DevSecOpsSM/pipelines-scripts
+          ref: ${{ inputs.scripts-ref }}
+          path: pipelines-scripts
+
+      - name: Entorno común
+        run: sh pipelines-scripts/scanners/gh_env.sh
+
+      - name: "Hadolint — Dockerfile"
+        continue-on-error: true
+        run: sh pipelines-scripts/scanners/engine_job.sh run_hadolint.sh "Hadolint"
+
+      - name: Subir resultados parciales
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-partial-hadolint
+          path: ${{ env.OUT_BASE }}
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn

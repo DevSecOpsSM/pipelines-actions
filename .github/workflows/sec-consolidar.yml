@@ -1,0 +1,126 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Security - Consolidar (PDF por motor + Quality Gate + Excel)
+#
+# Último job del pipeline de seguridad. Junta las carpetas parciales (sm-partial-*)
+# que dejó cada motor, y con los scripts de pipelines-scripts —los mismos que usa
+# Jenkins— genera:
+#
+#   {REPO}_Cybersecurity_Reports_{CODE}/
+#       {REPO}_Json_{CODE}/      un JSON por motor
+#       {REPO}_Sarif_{CODE}/     SARIF de los motores que lo emiten
+#       {REPO}_Reports_{CODE}/   un PDF por motor (solo los que corrieron)
+#       {REPO}_Quality_Gate_{CODE}.json
+#       {REPO}_vulnerability_Report_{CODE}.xlsx
+#
+# Además publica el veredicto en el Step Summary y, en un PR, en un comentario sticky.
+# Falla (rojo) si el Quality Gate bloquea: umbrales CVSSv3 institucionales
+# (Crítica, Alta, Media > 0 · Baja > 20 · Informativa > 50).
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "Security - Consolidar"
+
+on:
+  workflow_call:
+    inputs:
+      scripts-ref:
+        description: "Tag (o rama) de DevSecOpsSM/pipelines-scripts. Debe ser el MISMO que usan los motores"
+        type: string
+        required: false
+        default: "v2.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  consolidar:
+    name: "Quality Gate — Consolidado"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          path: src
+
+      - name: Checkout de pipelines-scripts
+        uses: actions/checkout@v4
+        with:
+          repository: DevSecOpsSM/pipelines-scripts
+          ref: ${{ inputs.scripts-ref }}
+          path: pipelines-scripts
+
+      - name: Entorno común
+        run: sh pipelines-scripts/scanners/gh_env.sh
+
+      - name: Descargar resultados parciales de los motores
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sm-partial-*
+          path: ${{ env.OUT_BASE }}
+          merge-multiple: true
+
+      - name: Dependencias de los reportes
+        run: sh pipelines-scripts/scanners/install_deps.sh
+
+      - name: PDF, Quality Gate y Excel
+        id: gate
+        env:
+          GATE_SUMMARY_MD: ${{ github.workspace }}/gate-summary.md
+        run: |
+          set +e
+          sh pipelines-scripts/scanners/finalize.sh
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Step Summary
+        if: always()
+        run: |
+          [ -f gate-summary.md ] && cat gate-summary.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Subir el entregable (carpeta completa)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.REPO_NAME }}_Cybersecurity_Reports_${{ env.DOC_CODE }}
+          path: ${{ env.OUT_BASE }}
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Comentario sticky en el PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'gate-summary.md';
+            if (!fs.existsSync(file)) { core.warning('Sin resumen del gate: no se comenta el PR'); return; }
+            const marker = '<!-- security-quality-gate -->';
+            const body = marker + '\n' + fs.readFileSync(file, 'utf8');
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 });
+            const previous = comments.find(c => c.body && c.body.includes(marker));
+            if (previous) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fallar si el Quality Gate bloqueó
+        if: always()
+        run: |
+          RC="${{ steps.gate.outputs.rc }}"
+          if [ "$RC" = "0" ]; then
+            echo "::notice title=Quality Gate::Aprobado: ningún umbral CVSSv3 excedido"
+          elif [ "$RC" = "1" ]; then
+            echo "::error title=Quality Gate bloqueado::Uno o más umbrales CVSSv3 excedidos. Ver el Step Summary y el artifact con los PDF y el Excel."
+            exit 1
+          else
+            echo "::error title=Quality Gate::finalize.sh no terminó (código '${RC}'): ¿ningún motor generó resultados?"
+            exit 1
+          fi

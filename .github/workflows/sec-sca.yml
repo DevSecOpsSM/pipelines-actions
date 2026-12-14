@@ -1,0 +1,168 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Security - SCA (Trivy, Dependency-Check, govulncheck)
+#
+# Motores: Trivy (todos los repos), Dependency-Check (solo si hay Java o .NET) y
+# govulncheck (solo si hay go.mod). Cada uno decide por sí mismo si aplica al repo:
+# si no aplica no genera archivos.
+#
+# Workflow reutilizable. NO contiene lógica de seguridad: hace checkout del repo y de
+# DevSecOpsSM/pipelines-scripts (mismo tag que usa Jenkins) y ejecuta sus scripts, de
+# modo que Actions y Jenkins corren exactamente lo mismo. El resultado parcial sale como
+# artifact sm-partial-*; el job final (sec-consolidar.yml) los junta, genera los PDF,
+# el Quality Gate y el Excel.
+#
+# Modo auditoría: el motor corre con continue-on-error. La decisión pass/fail la toma
+# sec-consolidar.yml aplicando la tabla CVSSv3 institucional.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "Security - SCA (Trivy, Dependency-Check, govulncheck)"
+
+on:
+  workflow_call:
+    inputs:
+      scripts-ref:
+        description: "Tag (o rama) de DevSecOpsSM/pipelines-scripts con los motores, el gate y los reportes"
+        type: string
+        required: false
+        default: "v2.0.0"
+      goprivate:
+        description: "Módulos Go privados (GOPRIVATE), p. ej. github.com/Simon-Movilidad/*"
+        type: string
+        required: false
+        default: ""
+    secrets:
+      GO_PRIVATE_TOKEN:
+        description: "Token de lectura de los módulos Go privados (solo los repos que dependen de go-kit)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: "Trivy — SCA"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+
+      - name: Checkout de pipelines-scripts
+        uses: actions/checkout@v4
+        with:
+          repository: DevSecOpsSM/pipelines-scripts
+          ref: ${{ inputs.scripts-ref }}
+          path: pipelines-scripts
+
+      - name: Entorno común
+        run: sh pipelines-scripts/scanners/gh_env.sh
+
+      - name: "Trivy — SCA"
+        continue-on-error: true
+        run: sh pipelines-scripts/scanners/engine_job.sh run_trivy.sh "Trivy"
+
+      - name: Subir resultados parciales
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-partial-trivy
+          path: ${{ env.OUT_BASE }}
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
+
+  dependency-check:
+    name: "Dependency-Check — SCA (Java y .NET)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Credenciales AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::696715199730:role/gha-secrets-reader
+          aws-region: us-east-1
+          role-session-name: gha-${{ github.run_id }}
+
+      - name: Leer NVD_API_KEY de SSM
+        run: |
+          VAL="$(aws ssm get-parameter --name /appsec/dependecy-check/WR/api-key --with-decryption --query Parameter.Value --output text)"
+          echo "::add-mask::$VAL"
+          printf '%s=%s\n' NVD_API_KEY "$VAL" >> "$GITHUB_ENV"
+
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+
+      - name: Checkout de pipelines-scripts
+        uses: actions/checkout@v4
+        with:
+          repository: DevSecOpsSM/pipelines-scripts
+          ref: ${{ inputs.scripts-ref }}
+          path: pipelines-scripts
+
+      - name: Entorno común
+        run: sh pipelines-scripts/scanners/gh_env.sh
+
+      - name: "Dependency-Check — SCA (Java y .NET)"
+        continue-on-error: true
+        run: sh pipelines-scripts/scanners/engine_job.sh run_dependency_check.sh "OWASP Dependency-Check"
+
+      - name: Subir resultados parciales
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-partial-dependency-check
+          path: ${{ env.OUT_BASE }}
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
+
+  govulncheck:
+    name: "govulncheck — SCA de Go (alcanzabilidad)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      GOPRIVATE: ${{ inputs.goprivate }}
+      GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+
+      - name: Checkout de pipelines-scripts
+        uses: actions/checkout@v4
+        with:
+          repository: DevSecOpsSM/pipelines-scripts
+          ref: ${{ inputs.scripts-ref }}
+          path: pipelines-scripts
+
+      - name: Entorno común
+        run: sh pipelines-scripts/scanners/gh_env.sh
+
+      - name: "govulncheck — SCA de Go (alcanzabilidad)"
+        continue-on-error: true
+        run: sh pipelines-scripts/scanners/engine_job.sh run_govulncheck.sh "govulncheck"
+
+      - name: Subir resultados parciales
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-partial-govulncheck
+          path: ${{ env.OUT_BASE }}
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn

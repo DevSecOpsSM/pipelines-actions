@@ -1,0 +1,118 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Security - SAST (SonarQube)
+#
+# Motor: SonarQube. Solo vulnerabilidades y hotspots cuentan para el veredicto; bugs y code
+# smells (Clean Code) salen aparte en el Excel. Sin cobertura ni pruebas unitarias.
+# Repos .NET: SonarScanner for .NET (begin/build/end) en contenedor del SDK; el scanner
+# genérico nunca corre sobre ellos porque sobrescribiría un buen análisis con uno vacío.
+# Runner: self-hosted con visibilidad del servidor SonarQube y Docker.
+#
+# Workflow reutilizable. NO contiene lógica de seguridad: hace checkout del repo y de
+# DevSecOpsSM/pipelines-scripts (mismo tag que usa Jenkins) y ejecuta sus scripts, de
+# modo que Actions y Jenkins corren exactamente lo mismo. El resultado parcial sale como
+# artifact sm-partial-*; el job final (sec-consolidar.yml) los junta, genera los PDF,
+# el Quality Gate y el Excel.
+#
+# Modo auditoría: el motor corre con continue-on-error. La decisión pass/fail la toma
+# sec-consolidar.yml aplicando la tabla CVSSv3 institucional.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "Security - SAST (SonarQube)"
+
+on:
+  workflow_call:
+    inputs:
+      scripts-ref:
+        description: "Tag (o rama) de DevSecOpsSM/pipelines-scripts con los motores, el gate y los reportes"
+        type: string
+        required: false
+        default: "v2.0.0"
+      sonar-host-url:
+        description: "URL del servidor SonarQube alcanzable desde el runner"
+        type: string
+        required: false
+        default: "http://localhost:9095"
+      sonar-project-key:
+        description: "Clave del proyecto en SonarQube (vacío = nombre del repo)"
+        type: string
+        required: false
+        default: ""
+      sonar-docker-network:
+        description: "Red Docker del contenedor .NET (host = el servidor está en localhost del runner)"
+        type: string
+        required: false
+        default: "host"
+      runner-label:
+        description: "Etiqueta del runner que tiene visibilidad del servidor"
+        type: string
+        required: false
+        default: "self-hosted"
+      skip-tests:
+        description: "OBSOLETO (sin efecto): la cobertura y las pruebas unitarias ya no se ejecutan"
+        type: boolean
+        required: false
+        default: true
+      coverage-threshold:
+        description: "OBSOLETO (sin efecto): la cobertura no aplica"
+        type: number
+        required: false
+        default: 0
+permissions:
+  contents: read
+
+jobs:
+  sonarqube:
+    name: "SonarQube — Análisis"
+    runs-on: ${{ inputs.runner-label }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SONAR_HOST_URL: ${{ inputs.sonar-host-url }}
+      SONAR_PROJECT_KEY: ${{ inputs.sonar-project-key || github.event.repository.name }}
+      SONAR_DOCKER_NETWORK: ${{ inputs.sonar-docker-network }}
+      SONAR_WAIT_SECONDS: "600"
+    steps:
+      - name: Credenciales AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::696715199730:role/gha-secrets-reader
+          aws-region: us-east-1
+          role-session-name: gha-${{ github.run_id }}
+
+      - name: Leer SONAR_TOKEN de SSM
+        run: |
+          VAL="$(aws ssm get-parameter --name /appsec/sonarqube/admin/api-token --with-decryption --query Parameter.Value --output text)"
+          echo "::add-mask::$VAL"
+          printf '%s=%s\n' SONAR_TOKEN "$VAL" >> "$GITHUB_ENV"
+
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: src
+
+      - name: Checkout de pipelines-scripts
+        uses: actions/checkout@v4
+        with:
+          repository: DevSecOpsSM/pipelines-scripts
+          ref: ${{ inputs.scripts-ref }}
+          path: pipelines-scripts
+
+      - name: Entorno común
+        run: sh pipelines-scripts/scanners/gh_env.sh
+
+      - name: "SonarQube — Análisis"
+        continue-on-error: true
+        run: sh pipelines-scripts/scanners/engine_job.sh run_sonarqube.sh "SonarQube"
+
+      - name: Subir resultados parciales
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-partial-sonarqube
+          path: ${{ env.OUT_BASE }}
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
