@@ -11,7 +11,7 @@
 # Sin secrets en el repo: los tokens se leen de AWS SSM por OIDC.
 #
 # Subir de versión = cambiar el tag @v2.0.0 y scripts-ref (mismo valor).
-# Opciones (en `with:`): sonarqube: true (solo con runner self-hosted; por defecto apagado) · terraform: false · hooks: false ·
+# Opciones (en `with:`): sonarqube: false (repos públicos o sin runner) · terraform: false · hooks: false ·
 #   sonar-project-key: "otro-nombre" · goprivate: "github.com/Simon-Movilidad/*"
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -39,6 +39,7 @@ jobs:
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-pipeline.yml@v2.0.0
     with:
       scripts-ref: v2.0.0
+      sonarqube: true   # usa el runner sonar-appsec; en repos públicos o sin runner poner false (si no, el job queda en cola)
       # Motores de esta corrida (sin espacios). Borre de la lista los que NO quiera ejecutar;
       # comentando la línea (o con "auto") corren todos los que apliquen al repo.
       # engines: "hooks,gitleaks,semgrep,trivy,dependency-check,govulncheck,kics,hadolint,checkov,tflint,sonarqube"
