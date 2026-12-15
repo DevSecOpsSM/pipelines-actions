@@ -193,3 +193,22 @@ nueva organización en esos dos archivos, y en AWS ampliar la condición `sub` d
 `gha-secrets-reader` con el nombre y el ID inmutable de la nueva organización. Jenkins: variable
 global `SM_GH_ORG` y `GH_ORG` en el stub. `mirror-repo`: variable `MIRROR_ORG`. El resto
 (checkout de pipelines-scripts, ruta de la semilla NVD) usa la organización de quien llama.
+
+## Runner de SonarQube (Actions)
+
+SonarQube vive en una red privada, así que su job (`sec-sonarqube.yml`) corre en un runner
+self-hosted con visibilidad del servidor, Docker y AWS CLI. Se activa por repo con
+`sonarqube: true` en el `seguridad.yml`; la etiqueta (`runner-label`, por defecto `sonar-appsec`)
+y la URL (`sonar-host-url`) son parámetros, no están ligadas a ningún host.
+
+Instalación, en el host que ve el servidor (como root; idempotente):
+
+```bash
+ORG=<organización> RUNNER_TOKEN=<token de registro> bash tools/install-runner.sh
+```
+
+El script crea un usuario dedicado sin sudo (grupo `docker`), descarga el runner oficial verificando
+su SHA-256, lo registra en la organización con la etiqueta y lo deja como servicio de systemd.
+Para **migrar de organización**: generar un token en la nueva org y volver a ejecutar el mismo
+comando con el nuevo `ORG`; el script reemplaza el registro anterior. En el grupo de runners debe
+quedar desmarcado "Allow public repositories", y no se usa `pull_request` de forks.

@@ -46,7 +46,7 @@ on:
         description: "Etiqueta del runner que tiene visibilidad del servidor"
         type: string
         required: false
-        default: "self-hosted"
+        default: "sonar-appsec"
       skip-tests:
         description: "OBSOLETO (sin efecto): la cobertura y las pruebas unitarias ya no se ejecutan"
         type: boolean

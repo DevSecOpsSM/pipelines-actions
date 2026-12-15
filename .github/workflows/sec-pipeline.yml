@@ -53,7 +53,7 @@ on:
         description: "Runner con visibilidad del servidor SonarQube"
         type: string
         required: false
-        default: "self-hosted"
+        default: "sonar-appsec"
       goprivate:
         description: "Módulos Go privados (GOPRIVATE)"
         type: string
