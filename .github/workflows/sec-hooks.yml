@@ -24,12 +24,18 @@ jobs:
 
     steps:
       - name: Checkout repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - name: Caché de entornos de pre-commit
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       - name: Crear directorio de reportes
         run: mkdir -p "reports/${{ github.event.repository.name }}"
@@ -334,7 +340,7 @@ jobs:
 
       - name: Subir reporte HTML
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-hooks-report
           path: reports/${{ github.event.repository.name }}/kicks-report.html
@@ -343,7 +349,7 @@ jobs:
 
       - name: Subir qg-summary (input para Quality Gate consolidador)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: qg-summary-sec-hooks
           path: reports/${{ github.event.repository.name }}/qg-summary-sec-hooks.json

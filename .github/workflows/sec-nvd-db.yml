@@ -35,14 +35,14 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout de pipelines-scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/pipelines-scripts
           ref: ${{ inputs.scripts-ref || 'v2.0.0' }}
           path: pipelines-scripts
 
       - name: Credenciales AWS (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::696715199730:role/gha-secrets-reader
           aws-region: us-east-1

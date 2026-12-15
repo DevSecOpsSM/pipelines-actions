@@ -53,13 +53,13 @@ jobs:
       contents: read
     steps:
       - name: Checkout del repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: src
 
       - name: Checkout de pipelines-scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/pipelines-scripts
           ref: ${{ inputs.scripts-ref }}
@@ -74,7 +74,7 @@ jobs:
 
       - name: Subir resultados parciales
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sm-partial-trivy
           path: ${{ env.OUT_BASE }}
@@ -92,7 +92,7 @@ jobs:
       id-token: write
     steps:
       - name: Credenciales AWS (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         continue-on-error: true
         with:
           role-to-assume: arn:aws:iam::696715199730:role/gha-secrets-reader
@@ -107,13 +107,13 @@ jobs:
           printf '%s=%s\n' NVD_API_KEY "$VAL" >> "$GITHUB_ENV"
 
       - name: Checkout del repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: src
 
       - name: Checkout de pipelines-scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/pipelines-scripts
           ref: ${{ inputs.scripts-ref }}
@@ -128,7 +128,7 @@ jobs:
 
       - name: Subir resultados parciales
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sm-partial-dependency-check
           path: ${{ env.OUT_BASE }}
@@ -148,13 +148,13 @@ jobs:
       GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}
     steps:
       - name: Checkout del repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           path: src
 
       - name: Checkout de pipelines-scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/pipelines-scripts
           ref: ${{ inputs.scripts-ref }}
@@ -169,7 +169,7 @@ jobs:
 
       - name: Subir resultados parciales
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sm-partial-govulncheck
           path: ${{ env.OUT_BASE }}

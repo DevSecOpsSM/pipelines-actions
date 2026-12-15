@@ -91,14 +91,14 @@ jobs:
       #   - Al mergear a main:   ref: main
       #   - Al releasear v1.1.0: ref: v1.1.0  (o mantener 'main' si preferís rolling)
       - name: Checkout de pipelines-scripts (para el script)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/pipelines-scripts
           ref: ${{ inputs.scripts-ref }}
           path: pipelines-scripts
 
       - name: Descargar los resultados de los motores
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: sm-partial-*
           path: all-artifacts/
@@ -140,7 +140,7 @@ jobs:
       # Runners self-hosted no siempre traen pip en PATH → forzamos Python 3.12
       # con setup-python (funciona en hosted + self-hosted).
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -194,7 +194,7 @@ jobs:
 
       - name: Subir resumen del upload como artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: defectdojo-upload-summary
           path: reports/defectdojo-upload-summary.json

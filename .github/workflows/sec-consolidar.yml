@@ -43,12 +43,12 @@ jobs:
 
     steps:
       - name: Checkout del repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: src
 
       - name: Checkout de pipelines-scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/pipelines-scripts
           ref: ${{ inputs.scripts-ref }}
@@ -58,7 +58,7 @@ jobs:
         run: sh pipelines-scripts/scanners/gh_env.sh
 
       - name: Descargar resultados parciales de los motores
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: sm-partial-*
           path: ${{ env.OUT_BASE }}
@@ -84,7 +84,7 @@ jobs:
 
       - name: Subir el entregable (carpeta completa)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.REPO_NAME }}_Cybersecurity_Reports_${{ env.DOC_CODE }}
           path: ${{ env.OUT_BASE }}
