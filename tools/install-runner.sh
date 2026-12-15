@@ -64,8 +64,8 @@ if [ -f "$DIR/.runner" ] && [ "$(jq -r .gitHubUrl "$DIR/.runner" 2>/dev/null)" !
     rm -f "$DIR/.runner" "$DIR/.credentials" "$DIR/.credentials_rsaparams"
 fi
 if [ ! -f "$DIR/.runner" ]; then
-    su - "$RUNNER_USER" -c "cd '$DIR' && ./config.sh --unattended --replace --url 'https://github.com/$ORG' \
-        --token '$RUNNER_TOKEN' --labels '$LABELS' --name '$RUNNER_NAME' --runnergroup '$RUNNER_GROUP' --no-default-labels" >/dev/null
+    su - "$RUNNER_USER" -c "cd '$DIR' && DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 ./config.sh --unattended --replace --url 'https://github.com/$ORG' \
+        --token '$RUNNER_TOKEN' --labels '$LABELS' --name '$RUNNER_NAME' --runnergroup '$RUNNER_GROUP' --no-default-labels" 2>&1 | tail -15
 fi
 
 # Servicio systemd.
