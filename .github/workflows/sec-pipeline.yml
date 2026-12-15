@@ -21,7 +21,7 @@ on:
         required: false
         default: "v2.0.0"
       engines:
-        description: "Motores a ejecutar, separados por coma y sin espacios: hooks,gitleaks,semgrep,trivy,dependency-check,govulncheck,kics,hadolint,checkov,tflint,sonarqube. Vacío o auto = todos los que apliquen"
+        description: "Motores a ejecutar (hooks,gitleaks,semgrep,trivy,dependency-check,govulncheck,kics,hadolint,checkov,tflint,sonarqube), por comas o uno por línea; las líneas o fragmentos con # se ignoran. Vacío o auto = todos los que apliquen"
         type: string
         required: false
         default: "auto"
@@ -71,46 +71,73 @@ permissions:
   pull-requests: write    # el consolidado comenta el veredicto en el PR
 
 jobs:
+  # Normaliza `engines`: acepta una lista por comas o una por línea (bloque `|`); ignora las líneas
+  # y los fragmentos que empiezan por # (así se "comenta" un motor sin romper nada) y los espacios.
+  prep:
+    name: "Motores seleccionados"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      engines: ${{ steps.n.outputs.engines }}
+    steps:
+      - id: n
+        env:
+          RAW: ${{ inputs.engines }}
+        run: |
+          CLEAN="$(printf '%s\n' "$RAW" | sed 's/#.*$//' | tr ', \t\r' '\n\n\n\n' | tr 'A-Z' 'a-z' | grep -v '^$' | paste -sd, - || true)"
+          if [ -z "$(printf '%s' "$RAW" | tr -d ' \t\r\n')" ] || [ "$CLEAN" = "auto" ]; then OUT="auto"
+          elif [ -z "$CLEAN" ]; then OUT="none"
+          else OUT="$CLEAN"; fi
+          echo "engines=$OUT" >> "$GITHUB_OUTPUT"
+          echo "Motores seleccionados: $OUT"
+
   hooks:
-    if: ${{ inputs.hooks && (inputs.engines == 'auto' || inputs.engines == '' || contains(format(',{0},', inputs.engines), ',hooks,')) }}
+    needs: prep
+    if: ${{ inputs.hooks && (needs.prep.outputs.engines == 'auto' || contains(format(',{0},', needs.prep.outputs.engines), ',hooks,')) }}
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-hooks.yml@v2.0.0
 
   secretos:
+    needs: prep
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-secrets.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
-      engines: ${{ inputs.engines }}
+      engines: ${{ needs.prep.outputs.engines }}
 
   sast:
+    needs: prep
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sast.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
-      engines: ${{ inputs.engines }}
+      engines: ${{ needs.prep.outputs.engines }}
 
   sca:
+    needs: prep
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sca.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
-      engines: ${{ inputs.engines }}
+      engines: ${{ needs.prep.outputs.engines }}
       goprivate: ${{ inputs.goprivate }}
     secrets:
       GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}
 
   contenedores:
+    needs: prep
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-containers.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
-      engines: ${{ inputs.engines }}
+      engines: ${{ needs.prep.outputs.engines }}
 
   iac:
+    needs: prep
     if: ${{ inputs.terraform }}
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-iac-terraform.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
-      engines: ${{ inputs.engines }}
+      engines: ${{ needs.prep.outputs.engines }}
 
   sonarqube:
-    if: ${{ inputs.sonarqube && (inputs.engines == 'auto' || inputs.engines == '' || contains(format(',{0},', inputs.engines), ',sonarqube,')) }}
+    needs: prep
+    if: ${{ inputs.sonarqube && (needs.prep.outputs.engines == 'auto' || contains(format(',{0},', needs.prep.outputs.engines), ',sonarqube,')) }}
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sonarqube.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}

@@ -40,8 +40,19 @@ jobs:
     with:
       scripts-ref: v2.0.0
       sonarqube: true   # usa el runner sonar-appsec; en repos públicos o sin runner poner false (si no, el job queda en cola)
-      # Motores de esta corrida (sin espacios). Para NO ejecutar uno, bórrelo de la lista.
-      # Un motor que no aplica al repo (sin .tf, sin Go, sin Java/.NET) se salta solo.
-      engines: "hooks,gitleaks,semgrep,trivy,dependency-check,govulncheck,kics,hadolint,checkov,tflint,sonarqube"
+      # Motores de esta corrida, uno por línea. Para NO ejecutar uno, comente su línea con #
+      # (o bórrela). Un motor que no aplica al repo (sin .tf, sin Go, sin Java/.NET) se salta solo.
+      engines: |
+        hooks
+        gitleaks
+        semgrep
+        trivy
+        dependency-check
+        govulncheck
+        kics
+        hadolint
+        checkov
+        tflint
+        sonarqube
     # secrets:
     #   GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}   # solo repos que dependen de go-kit
