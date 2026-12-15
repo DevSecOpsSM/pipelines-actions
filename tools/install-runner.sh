@@ -39,15 +39,15 @@ DIR="$HOME_DIR/actions-runner"
 
 # Versión y verificación de integridad.
 if [ -n "${RUNNER_VERSION:-}" ]; then REL="tags/v${RUNNER_VERSION#v}"; else REL="latest"; fi
-META="$(curl -fsSL "https://api.github.com/repos/actions/runner/releases/$REL")"
+META="$(curl -fsSL --retry 3 "https://api.github.com/repos/actions/runner/releases/$REL")"
 VER="$(echo "$META" | jq -r .tag_name | sed 's/^v//')"
 SHA="$(echo "$META" | jq -r .body | grep -oE "<!-- BEGIN SHA linux-$ARCH -->[0-9a-f]{64}" | grep -oE '[0-9a-f]{64}')"
 [ -n "$SHA" ] || { echo "ERROR: no se encontró el SHA-256 del runner $VER"; exit 1; }
 
 if [ ! -x "$DIR/run.sh" ] || [ "$(cat "$DIR/.sm_version" 2>/dev/null)" != "$VER" ]; then
     echo "Instalando runner $VER ($ARCH)"
-    TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-    curl -fsSL -o "$TMP/r.tgz" "https://github.com/actions/runner/releases/download/v$VER/actions-runner-linux-$ARCH-$VER.tar.gz"
+    TMP="$(mktemp -d -p "${TMPDIR:-/var/tmp}")"; trap 'rm -rf "$TMP"' EXIT
+    curl -fSL --retry 3 --progress-bar -o "$TMP/r.tgz" "https://github.com/actions/runner/releases/download/v$VER/actions-runner-linux-$ARCH-$VER.tar.gz"
     echo "$SHA  $TMP/r.tgz" | sha256sum -c - >/dev/null || { echo "ERROR: SHA-256 no coincide"; exit 1; }
     if [ -x "$DIR/svc.sh" ] && [ -f "$DIR/.runner" ]; then (cd "$DIR" && ./svc.sh stop && ./svc.sh uninstall) || true; fi
     mkdir -p "$DIR"; tar -xzf "$TMP/r.tgz" -C "$DIR"; echo "$VER" > "$DIR/.sm_version"
