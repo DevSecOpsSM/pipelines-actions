@@ -57,7 +57,13 @@ fi
 # Dependencias del runtime .NET del runner (libicu, etc.): script oficial incluido en el runner.
 if ! ldconfig -p 2>/dev/null | grep -q libicuuc; then
     echo "Instalando dependencias del runner (installdependencies.sh)"
-    "$DIR/bin/installdependencies.sh" >/dev/null 2>&1 || { echo "ERROR: installdependencies.sh falló"; exit 1; }
+    if ! "$DIR/bin/installdependencies.sh" >/dev/null 2>&1; then
+        # Amazon Linux 2023 no lo detecta el script oficial: instalar libicu con el gestor de paquetes.
+        if command -v dnf >/dev/null; then dnf install -y libicu >/dev/null 2>&1
+        elif command -v apt-get >/dev/null; then apt-get install -y libicu-dev >/dev/null 2>&1
+        fi
+        ldconfig -p 2>/dev/null | grep -q libicuuc || { echo "ERROR: no se pudo instalar libicu"; exit 1; }
+    fi
 fi
 # Evita depender de libicu en el host.
 grep -q '^DOTNET_SYSTEM_GLOBALIZATION_INVARIANT' "$DIR/.env" 2>/dev/null || echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> "$DIR/.env"
