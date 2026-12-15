@@ -21,7 +21,7 @@
 set -euo pipefail
 
 : "${ORG:?defina ORG (organización de GitHub)}"
-: "${RUNNER_TOKEN:?defina RUNNER_TOKEN (token de registro, 1 hora de vida)}"
+RUNNER_TOKEN="${RUNNER_TOKEN:-}"   # solo hace falta al registrar (1 hora de vida, un solo uso)
 LABELS="${LABELS:-sonar-appsec}"
 RUNNER_USER="${RUNNER_USER:-gh-runner}"
 RUNNER_NAME="${RUNNER_NAME:-$(hostname -s)-sonar}"
@@ -65,14 +65,24 @@ if ! ldconfig -p 2>/dev/null | grep -q libicuuc; then
         ldconfig -p 2>/dev/null | grep -q libicuuc || { echo "ERROR: no se pudo instalar libicu"; exit 1; }
     fi
 fi
-# Los motores generan sus reportes con Python (reportlab, openpyxl): hace falta pip.
-if ! python3 -m pip --version >/dev/null 2>&1; then
-    echo "Instalando pip de Python"
-    if command -v dnf >/dev/null; then dnf install -y python3-pip >/dev/null 2>&1
-    elif command -v apt-get >/dev/null; then apt-get install -y python3-pip >/dev/null 2>&1
+# Los motores generan sus reportes con Python 3.10+ (reportlab, openpyxl). Se usa un venv propio del
+# runner y se antepone al PATH del servicio, así `python3` y `pip` de los scripts apuntan a él.
+PYBIN=""
+for c in python3.13 python3.12 python3.11 python3.10 python3; do
+    if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3,10))' 2>/dev/null; then PYBIN="$(command -v "$c")"; break; fi
+done
+if [ -z "$PYBIN" ]; then
+    echo "Instalando Python 3.12"
+    if command -v dnf >/dev/null; then dnf install -y python3.12 python3.12-pip >/dev/null 2>&1
+    elif command -v apt-get >/dev/null; then apt-get install -y python3 python3-venv python3-pip >/dev/null 2>&1
     fi
-    python3 -m pip --version >/dev/null 2>&1 || { echo "ERROR: no se pudo instalar pip"; exit 1; }
+    for c in python3.12 python3; do command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3,10))' 2>/dev/null && { PYBIN="$(command -v "$c")"; break; }; done
+    [ -n "$PYBIN" ] || { echo "ERROR: no se pudo instalar Python 3.10+"; exit 1; }
 fi
+[ -x "$HOME_DIR/venv/bin/python3" ] || su - "$RUNNER_USER" -c "'$PYBIN' -m venv '$HOME_DIR/venv'" \
+    || { echo "ERROR: no se pudo crear el venv de Python"; exit 1; }
+sed -i '/^PATH=/d' "$DIR/.env" 2>/dev/null || true
+echo "PATH=$HOME_DIR/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$DIR/.env"
 # Evita depender de libicu en el host.
 grep -q '^DOTNET_SYSTEM_GLOBALIZATION_INVARIANT' "$DIR/.env" 2>/dev/null || echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> "$DIR/.env"
 chown "$RUNNER_USER":"$RUNNER_USER" "$DIR/.env"
@@ -83,6 +93,7 @@ if [ -f "$DIR/.runner" ] && [ "$(jq -r .gitHubUrl "$DIR/.runner" 2>/dev/null)" !
     rm -f "$DIR/.runner" "$DIR/.credentials" "$DIR/.credentials_rsaparams"
 fi
 if [ ! -f "$DIR/.runner" ]; then
+    [ -n "$RUNNER_TOKEN" ] || { echo "ERROR: defina RUNNER_TOKEN (el runner aún no está registrado)"; exit 1; }
     su - "$RUNNER_USER" -c "cd '$DIR' && DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 ./config.sh --unattended --replace --url 'https://github.com/$ORG' \
         --token '$RUNNER_TOKEN' --labels '$LABELS' --name '$RUNNER_NAME' --runnergroup '$RUNNER_GROUP' --no-default-labels" 2>&1 | tail -15
 fi
@@ -90,7 +101,8 @@ fi
 # Servicio systemd.
 cd "$DIR"
 ./svc.sh status >/dev/null 2>&1 || ./svc.sh install "$RUNNER_USER"
-./svc.sh start >/dev/null 2>&1 || true
+./svc.sh stop >/dev/null 2>&1 || true
+./svc.sh start >/dev/null 2>&1 || true   # reinicio: toma el .env
 sleep 3
 ./svc.sh status | head -3
 echo "Listo: runner '$RUNNER_NAME' con etiquetas '$LABELS' en https://github.com/$ORG"
