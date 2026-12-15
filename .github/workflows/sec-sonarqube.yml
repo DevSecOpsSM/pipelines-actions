@@ -98,7 +98,7 @@ jobs:
       - name: Checkout de pipelines-scripts
         uses: actions/checkout@v4
         with:
-          repository: DevSecOpsSM/pipelines-scripts
+          repository: ${{ github.repository_owner }}/pipelines-scripts
           ref: ${{ inputs.scripts-ref }}
           path: pipelines-scripts
 

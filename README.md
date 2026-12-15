@@ -173,3 +173,23 @@ GitHub pide la aprobación del owner antes de permitir el merge.
 ---
 
 **Equipo Cybersecurity** · Simon Movilidad
+
+## Base NVD compartida (Dependency-Check)
+
+`sec-nvd-db.yml` corre cada día a las 06:00 UTC: parte de la semilla anterior, aplica solo las
+diferencias de la NVD y publica `ghcr.io/<org>/nvd-seed:dc-<versión>`. Cada escaneo de Actions la
+baja si su volumen está vacío (1-2 min) en lugar de crear la NVD de cero. Jenkins no la necesita:
+su volumen `owasp_db_data` persiste en la instancia y Dependency-Check lo actualiza en cada uso.
+
+Primera vez: ejecutar el workflow a mano (Actions → "NVD DB (semilla diaria)" → Run workflow) y,
+en Packages → `nvd-seed` → Package settings, dejar la visibilidad en **Public** (GHCR crea los
+paquetes privados). Si la semilla no existe, el motor descarga la NVD completa (lento, pero funciona).
+
+## Migrar a otra organización
+
+El nombre de la organización solo está fijo en las referencias `uses:` (GitHub no permite
+expresiones ahí): `sec-pipeline.yml` y `examples/seguridad.yml`. Reemplazar `DevSecOpsSM/` por la
+nueva organización en esos dos archivos, y en AWS ampliar la condición `sub` del rol
+`gha-secrets-reader` con el nombre y el ID inmutable de la nueva organización. Jenkins: variable
+global `SM_GH_ORG` y `GH_ORG` en el stub. `mirror-repo`: variable `MIRROR_ORG`. El resto
+(checkout de pipelines-scripts, ruta de la semilla NVD) usa la organización de quien llama.
