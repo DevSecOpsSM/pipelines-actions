@@ -20,6 +20,11 @@ on:
         type: string
         required: false
         default: "v2.0.0"
+      engines:
+        description: "Motores a ejecutar, separados por coma y sin espacios: hooks,gitleaks,semgrep,trivy,dependency-check,govulncheck,kics,hadolint,checkov,tflint,sonarqube. Vacío o auto = todos los que apliquen"
+        type: string
+        required: false
+        default: "auto"
       hooks:
         description: "Ejecutar pre-commit hooks (fuera del Quality Gate)"
         type: boolean
@@ -67,23 +72,26 @@ permissions:
 
 jobs:
   hooks:
-    if: ${{ inputs.hooks }}
+    if: ${{ inputs.hooks && (inputs.engines == 'auto' || inputs.engines == '' || contains(format(',{0},', inputs.engines), ',hooks,')) }}
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-hooks.yml@v2.0.0
 
   secretos:
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-secrets.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
+      engines: ${{ inputs.engines }}
 
   sast:
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sast.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
+      engines: ${{ inputs.engines }}
 
   sca:
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sca.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
+      engines: ${{ inputs.engines }}
       goprivate: ${{ inputs.goprivate }}
     secrets:
       GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}
@@ -92,15 +100,17 @@ jobs:
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-containers.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
+      engines: ${{ inputs.engines }}
 
   iac:
     if: ${{ inputs.terraform }}
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-iac-terraform.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
+      engines: ${{ inputs.engines }}
 
   sonarqube:
-    if: ${{ inputs.sonarqube }}
+    if: ${{ inputs.sonarqube && (inputs.engines == 'auto' || inputs.engines == '' || contains(format(',{0},', inputs.engines), ',sonarqube,')) }}
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sonarqube.yml@v2.0.0
     with:
       scripts-ref: ${{ inputs.scripts-ref }}

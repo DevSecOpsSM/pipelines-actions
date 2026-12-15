@@ -39,5 +39,8 @@ jobs:
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-pipeline.yml@v2.0.0
     with:
       scripts-ref: v2.0.0
+      # Motores de esta corrida (sin espacios). Borre de la lista los que NO quiera ejecutar;
+      # comentando la línea (o con "auto") corren todos los que apliquen al repo.
+      # engines: "hooks,gitleaks,semgrep,trivy,dependency-check,govulncheck,kics,hadolint,checkov,tflint,sonarqube"
     # secrets:
     #   GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}   # solo repos que dependen de go-kit

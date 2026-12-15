@@ -25,6 +25,11 @@ on:
         type: string
         required: false
         default: "v2.0.0"
+      engines:
+        description: "Motores a ejecutar, separados por coma y sin espacios (vacío o auto = todos los que apliquen)"
+        type: string
+        required: false
+        default: "auto"
       goprivate:
         description: "Módulos Go privados (GOPRIVATE), p. ej. github.com/Simon-Movilidad/*"
         type: string
@@ -41,6 +46,7 @@ permissions:
 jobs:
   trivy:
     name: "Trivy — SCA"
+    if: ${{ (inputs.engines == 'auto' || inputs.engines == '' || contains(format(',{0},', inputs.engines), ',trivy,')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -78,6 +84,7 @@ jobs:
 
   dependency-check:
     name: "Dependency-Check — SCA (Java y .NET)"
+    if: ${{ (inputs.engines == 'auto' || inputs.engines == '' || contains(format(',{0},', inputs.engines), ',dependency-check,')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -131,6 +138,7 @@ jobs:
 
   govulncheck:
     name: "govulncheck — SCA de Go (alcanzabilidad)"
+    if: ${{ (inputs.engines == 'auto' || inputs.engines == '' || contains(format(',{0},', inputs.engines), ',govulncheck,')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
