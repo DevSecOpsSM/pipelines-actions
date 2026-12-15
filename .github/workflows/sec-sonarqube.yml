@@ -105,6 +105,9 @@ jobs:
       - name: Entorno común
         run: sh pipelines-scripts/scanners/gh_env.sh
 
+      - name: Dependencias de reporte (Python)
+        run: sh pipelines-scripts/scanners/install_deps.sh
+
       - name: "SonarQube — Análisis"
         continue-on-error: true
         run: sh pipelines-scripts/scanners/engine_job.sh run_sonarqube.sh "SonarQube"

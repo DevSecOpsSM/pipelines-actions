@@ -65,6 +65,14 @@ if ! ldconfig -p 2>/dev/null | grep -q libicuuc; then
         ldconfig -p 2>/dev/null | grep -q libicuuc || { echo "ERROR: no se pudo instalar libicu"; exit 1; }
     fi
 fi
+# Los motores generan sus reportes con Python (reportlab, openpyxl): hace falta pip.
+if ! python3 -m pip --version >/dev/null 2>&1; then
+    echo "Instalando pip de Python"
+    if command -v dnf >/dev/null; then dnf install -y python3-pip >/dev/null 2>&1
+    elif command -v apt-get >/dev/null; then apt-get install -y python3-pip >/dev/null 2>&1
+    fi
+    python3 -m pip --version >/dev/null 2>&1 || { echo "ERROR: no se pudo instalar pip"; exit 1; }
+fi
 # Evita depender de libicu en el host.
 grep -q '^DOTNET_SYSTEM_GLOBALIZATION_INVARIANT' "$DIR/.env" 2>/dev/null || echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> "$DIR/.env"
 chown "$RUNNER_USER":"$RUNNER_USER" "$DIR/.env"
