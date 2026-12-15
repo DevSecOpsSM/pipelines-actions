@@ -54,6 +54,11 @@ if [ ! -x "$DIR/run.sh" ] || [ "$(cat "$DIR/.sm_version" 2>/dev/null)" != "$VER"
     chown -R "$RUNNER_USER":"$RUNNER_USER" "$DIR"
 fi
 
+# Dependencias del runtime .NET del runner (libicu, etc.): script oficial incluido en el runner.
+if ! ldconfig -p 2>/dev/null | grep -q libicuuc; then
+    echo "Instalando dependencias del runner (installdependencies.sh)"
+    "$DIR/bin/installdependencies.sh" >/dev/null 2>&1 || { echo "ERROR: installdependencies.sh falló"; exit 1; }
+fi
 # Evita depender de libicu en el host.
 grep -q '^DOTNET_SYSTEM_GLOBALIZATION_INVARIANT' "$DIR/.env" 2>/dev/null || echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> "$DIR/.env"
 chown "$RUNNER_USER":"$RUNNER_USER" "$DIR/.env"
