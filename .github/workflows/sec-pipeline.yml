@@ -36,10 +36,10 @@ on:
         required: false
         default: true
       sonarqube:
-        description: "Ejecutar SonarQube (requiere el runner self-hosted)"
+        description: "Ejecutar SonarQube (requiere un runner self-hosted con AWS CLI; sin runner el job queda en cola y bloquea el consolidado)"
         type: boolean
         required: false
-        default: true
+        default: false
       sonar-host-url:
         type: string
         required: false

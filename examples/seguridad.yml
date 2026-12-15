@@ -11,7 +11,7 @@
 # Sin secrets en el repo: los tokens se leen de AWS SSM por OIDC.
 #
 # Subir de versión = cambiar el tag @v2.0.0 y scripts-ref (mismo valor).
-# Opciones (en `with:`): sonarqube: false · terraform: false · hooks: false ·
+# Opciones (en `with:`): sonarqube: true (solo con runner self-hosted; por defecto apagado) · terraform: false · hooks: false ·
 #   sonar-project-key: "otro-nombre" · goprivate: "github.com/Simon-Movilidad/*"
 # ═══════════════════════════════════════════════════════════════════════════
 
