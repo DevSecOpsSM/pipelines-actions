@@ -101,6 +101,13 @@ fi
 # Servicio systemd.
 cd "$DIR"
 ./svc.sh status >/dev/null 2>&1 || ./svc.sh install "$RUNNER_USER"
+# Autorreparación: el servicio generado por svc.sh trae Restart=no; con esto reinicia solo si el proceso cae.
+UNIT="$(cat "$DIR/.service" 2>/dev/null || true)"
+if [ -n "$UNIT" ]; then
+    mkdir -p "/etc/systemd/system/$UNIT.d"
+    printf '[Service]\nRestart=always\nRestartSec=10\n' > "/etc/systemd/system/$UNIT.d/restart.conf"
+    systemctl daemon-reload
+fi
 ./svc.sh stop >/dev/null 2>&1 || true
 ./svc.sh start >/dev/null 2>&1 || true   # reinicio: toma el .env
 sleep 3
