@@ -38,7 +38,7 @@ jobs:
   seguridad:
     uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-pipeline.yml@v2.0.0
     with:
-      scripts-ref: v2.0.2   # motores (pipelines-scripts); los workflows siguen en @v2.0.0
+      scripts-ref: v2.0.3   # motores (pipelines-scripts); los workflows siguen en @v2.0.0
       sonarqube: true   # usa el runner sonar-appsec; en repos públicos o sin runner poner false (si no, el job queda en cola)
       # Motores de esta corrida, uno por línea. Para NO ejecutar uno, comente su línea con #
       # (o bórrela). Un motor que no aplica al repo (sin .tf, sin Go, sin Java/.NET) se salta solo.
