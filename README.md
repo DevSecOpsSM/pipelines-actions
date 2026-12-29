@@ -15,7 +15,7 @@ detectan lo mismo y entregan los mismos reportes.
 | `pipelines-jenkins` | `pipeline.groovy` y el stub que se pega en cada job | Jenkins |
 | `pipelines-scripts` | Scanners (`run_<motor>.sh`), PDF, JSON/SARIF, Excel, Quality Gate, `config/` y `versions.env` | Los dos |
 
-Un solo número identifica toda la versión: el tag de `pipelines-scripts` (hoy `v2.0.0`).
+Dos números: el tag de `pipelines-actions` (workflows, hoy `v2.0.1`) y el de `pipelines-scripts` (motores, hoy `v2.0.5`); `scripts-ref` elige el segundo.
 Los workflows lo reciben en `scripts-ref`; Jenkins lo fija en `scripts.version`.
 
 ## Workflows

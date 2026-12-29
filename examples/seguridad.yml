@@ -10,7 +10,7 @@
 # JSON/SARIF y Excel). Los motores que no aplican al repo no generan nada.
 # Sin secrets en el repo: los tokens se leen de AWS SSM por OIDC.
 #
-# Subir de versión = cambiar el tag @v2.0.1 y scripts-ref (mismo valor).
+# Versiones: el tag @ de los workflows (pipelines-actions) y scripts-ref (pipelines-scripts) son independientes.
 # Opciones (en `with:`): sonarqube: false (repos públicos o sin runner) · terraform: false · hooks: false ·
 #   sonar-project-key: "otro-nombre" · goprivate: "github.com/Simon-Movilidad/*"
 # ═══════════════════════════════════════════════════════════════════════════
