@@ -26,7 +26,7 @@ on:
         description: "Tag (o rama) de DevSecOpsSM/pipelines-scripts con los motores, el gate y los reportes"
         type: string
         required: false
-        default: "v2.0.0"
+        default: "v2.0.5"
       sonar-host-url:
         description: "URL del servidor SonarQube alcanzable desde el runner"
         type: string

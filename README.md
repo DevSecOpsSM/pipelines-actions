@@ -53,7 +53,7 @@ smells van aparte y la cobertura nunca aplica.
 
 Copie [examples/seguridad.yml](examples/seguridad.yml) a `.github/workflows/seguridad.yml`
 y comente los jobs que el repo no necesita (por ejemplo `iac` si no tiene Terraform).
-Todos los `@v2.0.0` y `scripts-ref` deben ser el mismo tag.
+Todos los `@v2.0.1` y `scripts-ref` deben ser el mismo tag.
 
 ## Modelo de ramas
 

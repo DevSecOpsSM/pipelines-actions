@@ -19,7 +19,7 @@ on:
         description: "Tag de DevSecOpsSM/pipelines-scripts (el mismo que usa Jenkins)"
         type: string
         required: false
-        default: "v2.0.0"
+        default: "v2.0.5"
       engines:
         description: "Motores a ejecutar (hooks,gitleaks,semgrep,trivy,dependency-check,govulncheck,kics,hadolint,checkov,tflint,sonarqube), por comas o uno por línea; las líneas o fragmentos con # se ignoran. Vacío o auto = todos los que apliquen"
         type: string
@@ -94,25 +94,25 @@ jobs:
   hooks:
     needs: prep
     if: ${{ inputs.hooks && (needs.prep.outputs.engines == 'auto' || contains(format(',{0},', needs.prep.outputs.engines), ',hooks,')) }}
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-hooks.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-hooks.yml@v2.0.1
 
   secretos:
     needs: prep
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-secrets.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-secrets.yml@v2.0.1
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
       engines: ${{ needs.prep.outputs.engines }}
 
   sast:
     needs: prep
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sast.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sast.yml@v2.0.1
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
       engines: ${{ needs.prep.outputs.engines }}
 
   sca:
     needs: prep
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sca.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sca.yml@v2.0.1
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
       engines: ${{ needs.prep.outputs.engines }}
@@ -122,7 +122,7 @@ jobs:
 
   contenedores:
     needs: prep
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-containers.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-containers.yml@v2.0.1
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
       engines: ${{ needs.prep.outputs.engines }}
@@ -130,7 +130,7 @@ jobs:
   iac:
     needs: prep
     if: ${{ inputs.terraform }}
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-iac-terraform.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-iac-terraform.yml@v2.0.1
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
       engines: ${{ needs.prep.outputs.engines }}
@@ -138,7 +138,7 @@ jobs:
   sonarqube:
     needs: prep
     if: ${{ inputs.sonarqube && (needs.prep.outputs.engines == 'auto' || contains(format(',{0},', needs.prep.outputs.engines), ',sonarqube,')) }}
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sonarqube.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-sonarqube.yml@v2.0.1
     with:
       scripts-ref: ${{ inputs.scripts-ref }}
       sonar-host-url: ${{ inputs.sonar-host-url }}
@@ -149,6 +149,6 @@ jobs:
     name: "Quality Gate — Consolidado"
     needs: [secretos, sast, sca, contenedores, iac, sonarqube]
     if: ${{ always() }}
-    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-consolidar.yml@v2.0.0
+    uses: DevSecOpsSM/pipelines-actions/.github/workflows/sec-consolidar.yml@v2.0.1
     with:
       scripts-ref: ${{ inputs.scripts-ref }}

@@ -26,7 +26,7 @@ on:
         description: "Tag (o rama) de DevSecOpsSM/pipelines-scripts. Debe ser el MISMO que usan los motores"
         type: string
         required: false
-        default: "v2.0.0"
+        default: "v2.0.5"
 
 permissions:
   contents: read

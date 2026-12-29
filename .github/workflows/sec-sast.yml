@@ -23,7 +23,7 @@ on:
         description: "Tag (o rama) de DevSecOpsSM/pipelines-scripts con los motores, el gate y los reportes"
         type: string
         required: false
-        default: "v2.0.0"
+        default: "v2.0.5"
       engines:
         description: "Motores a ejecutar, separados por coma y sin espacios (vacío o auto = todos los que apliquen)"
         type: string

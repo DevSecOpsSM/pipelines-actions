@@ -15,7 +15,7 @@ on:
       scripts-ref:
         description: "Tag (o rama) de pipelines-scripts (de ahí salen versions.env y nvd_seed.sh)"
         type: string
-        default: v2.0.0
+        default: v2.0.5
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/pipelines-scripts
-          ref: ${{ inputs.scripts-ref || 'v2.0.0' }}
+          ref: ${{ inputs.scripts-ref || 'v2.0.5' }}
           path: pipelines-scripts
 
       - name: Credenciales AWS (OIDC)
